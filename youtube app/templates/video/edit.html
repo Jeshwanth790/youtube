@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Edit Video – ViewTube{% endblock %}
+{% block content %}
+<div class="upload-container">
+    <div class="upload-header">
+        <h1><i class="fas fa-edit"></i> Edit Video</h1>
+        <p>Update your video details</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('edit_video', video_id=video.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+        <div class="upload-grid">
+            <!-- Current video preview -->
+            <div class="upload-drop-zone" style="justify-content:center; align-items:center;">
+                <video controls class="video-player" style="width:100%; border-radius:12px; max-height:240px;">
+                    <source src="{{ url_for('static', filename='uploads/' + video.filename) }}" type="video/mp4" />
+                </video>
+            </div>
+
+            <div class="upload-details">
+                <div class="form-group">
+                    <label for="title"><i class="fas fa-heading"></i> Title *</label>
+                    <input type="text" id="title" name="title" class="form-control" value="{{ video.title }}" required
+                        maxlength="200" />
+                </div>
+
+                <div class="form-group">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 7px;">
+                        <label for="description">Description</label>
+                        <button type="button" id="aiGenEdit" class="btn btn-sm btn-ai">
+                            <i class="fas fa-magic"></i> Generate with AI
+                        </button>
+                    </div>
+                    <textarea name="description" id="description" class="form-control"
+                        rows="5">{{ video.description }}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="category"><i class="fas fa-tag"></i> Category</label>
+                    <select id="category" name="category" class="form-control">
+                        {% for cat in categories %}
+                        <option value="{{ cat }}" {% if cat==video.category %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="thumbnail"><i class="fas fa-image"></i> Replace Thumbnail (optional)</label>
+                    <input type="file" id="thumbnail" name="thumbnail" class="form-control" accept="image/*" />
+                    {% if video.thumbnail != 'default_thumb.png' %}
+                    <div class="thumb-preview" style="margin-top:10px; display:block">
+                        <img src="{{ url_for('static', filename='thumbnails/' + video.thumbnail) }}"
+                            alt="Current thumbnail" />
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="upload-actions">
+            <a href="{{ url_for('watch', video_id=video.id) }}" class="btn btn-ghost">
+                <i class="fas fa-times"></i> Cancel
+            </a>
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fas fa-save"></i> Save Changes
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

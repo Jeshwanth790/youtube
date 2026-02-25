@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block title %}Upload Video – ViewTube{% endblock %}
+{% block content %}
+<div class="upload-container">
+    <div class="upload-header">
+        <h1><i class="fas fa-cloud-upload-alt"></i> Upload Video</h1>
+        <p>Share your content with the world</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('upload') }}" enctype="multipart/form-data" id="uploadForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+        <div class="upload-grid">
+            <!-- LEFT: Drop zone -->
+            <div class="upload-drop-zone" id="dropZone">
+                <input type="file" name="video" id="videoInput" accept=".mp4,.webm,.ogg,.mov" required hidden />
+                <div class="drop-content" id="dropContent">
+                    <i class="fas fa-film fa-4x"></i>
+                    <h3>Drag & drop your video here</h3>
+                    <p>Supports MP4, WebM, OGG, MOV — Max 500 MB</p>
+                    <button type="button" class="btn btn-outline"
+                        onclick="document.getElementById('videoInput').click()">
+                        <i class="fas fa-folder-open"></i> Browse Files
+                    </button>
+                </div>
+                <div class="selected-file" id="selectedFile" style="display:none">
+                    <i class="fas fa-check-circle fa-2x" style="color:var(--green)"></i>
+                    <p id="selectedFileName">video.mp4</p>
+                    <p id="selectedFileSize" class="muted"></p>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="clearFile()">
+                        <i class="fas fa-times"></i> Remove
+                    </button>
+                </div>
+            </div>
+
+            <!-- RIGHT: Details -->
+            <div class="upload-details">
+                <div class="form-group">
+                    <label for="title"><i class="fas fa-heading"></i> Title *</label>
+                    <input type="text" id="title" name="title" class="form-control" placeholder="Enter a catchy title"
+                        required maxlength="200" />
+                    <span class="char-counter" id="titleCounter">0/200</span>
+                </div>
+
+                <div class="form-group">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 7px;">
+                        <label for="description">Description</label>
+                        <button type="button" id="aiGenUpload" class="btn btn-sm btn-ai">
+                            <i class="fas fa-magic"></i> Generate with AI
+                        </button>
+                    </div>
+                    <textarea name="description" id="description" class="form-control" rows="5"
+                        placeholder="Tell viewers about your video"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="category"><i class="fas fa-tag"></i> Category</label>
+                    <select id="category" name="category" class="form-control">
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="thumbnail"><i class="fas fa-image"></i> Thumbnail (optional)</label>
+                    <input type="file" id="thumbnail" name="thumbnail" class="form-control" accept="image/*" />
+                    <div id="thumbPreview" class="thumb-preview" style="display:none">
+                        <img id="thumbImg" src="" alt="Thumbnail preview" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="upload-progress" id="uploadProgress" style="display:none">
+            <div class="progress-bar-wrap">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <p id="progressText">Uploading... 0%</p>
+        </div>
+
+        <div class="upload-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-ghost">
+                <i class="fas fa-arrow-left"></i> Cancel
+            </a>
+            <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                <i class="fas fa-upload"></i> Publish Video
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Drag & drop
+    const dropZone = document.getElementById('dropZone');
+    const videoInput = document.getElementById('videoInput');
+    const dropContent = document.getElementById('dropContent');
+    const selectedFile = document.getElementById('selectedFile');
+    const titleInput = document.getElementById('title');
+    const titleCounter = document.getElementById('titleCounter');
+
+    ['dragenter', 'dragover'].forEach(ev => {
+        dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+        dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('drag-over'); });
+    });
+    dropZone.addEventListener('drop', e => {
+        const file = e.dataTransfer.files[0];
+        if (file) setFile(file);
+    });
+    videoInput.addEventListener('change', () => {
+        if (videoInput.files[0]) setFile(videoInput.files[0]);
+    });
+
+    function setFile(file) {
+        videoInput.files = createFileList(file);
+        document.getElementById('selectedFileName').textContent = file.name;
+        document.getElementById('selectedFileSize').textContent = formatBytes(file.size);
+        dropContent.style.display = 'none';
+        selectedFile.style.display = 'flex';
+        if (!titleInput.value) titleInput.value = file.name.replace(/\.[^/.]+$/, '');
+        updateCounter();
+    }
+    function clearFile() {
+        videoInput.value = '';
+        dropContent.style.display = 'flex';
+        selectedFile.style.display = 'none';
+    }
+    function createFileList(file) {
+        const dt = new DataTransfer(); dt.items.add(file); return dt.files;
+    }
+    function formatBytes(b) {
+        if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
+        if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB';
+        return (b / 1e3).toFixed(1) + ' KB';
+    }
+
+    // Title counter
+    titleInput.addEventListener('input', updateCounter);
+    function updateCounter() {
+        titleCounter.textContent = titleInput.value.length + '/200';
+    }
+
+    // Thumbnail preview
+    document.getElementById('thumbnail').addEventListener('change', function () {
+        const file = this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            document.getElementById('thumbImg').src = e.target.result;
+            document.getElementById('thumbPreview').style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // Upload progress simulation
+    document.getElementById('uploadForm').addEventListener('submit', function () {
+        const btn = document.getElementById('submitBtn');
+        const prog = document.getElementById('uploadProgress');
+        const bar = document.getElementById('progressBar');
+        const txt = document.getElementById('progressText');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+        prog.style.display = 'block';
+        let p = 0;
+        const iv = setInterval(() => {
+            p = Math.min(p + Math.random() * 15, 90);
+            bar.style.width = p + '%';
+            txt.textContent = 'Uploading... ' + Math.round(p) + '%';
+            if (p >= 90) clearInterval(iv);
+        }, 400);
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Trending – ViewTube{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-fire" style="color:var(--red)"></i> Trending Videos</h1>
+    <p class="muted">The most watched videos right now</p>
+</div>
+
+{% if videos.items %}
+<div class="video-grid">
+    {% for video in videos.items %}
+    <a href="{{ url_for('watch', video_id=video.id) }}" class="video-card">
+        <div class="thumbnail-wrap">
+            {% if video.thumbnail != 'default_thumb.png' %}
+            <img src="{{ url_for('static', filename='thumbnails/' + video.thumbnail) }}" alt="{{ video.title }}"
+                class="thumbnail" loading="lazy" />
+            {% else %}
+            <div class="thumbnail thumbnail-placeholder">
+                <i class="fas fa-play-circle fa-3x"></i>
+            </div>
+            {% endif %}
+            <span class="trending-rank">#{{ loop.index + (videos.page - 1) * 12 }}</span>
+        </div>
+        <div class="video-info">
+            <div class="video-uploader-avatar"><i class="fas fa-user-circle fa-2x"></i></div>
+            <div class="video-meta">
+                <h3 class="video-title">{{ video.title }}</h3>
+                <p class="video-uploader">{{ video.uploader.username }}</p>
+                <p class="video-stats">{{ video.format_views() }} views &nbsp;·&nbsp; {{ video.time_since() }}</p>
+            </div>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+
+{% if videos.pages > 1 %}
+<div class="pagination">
+    {% if videos.has_prev %}
+    <a href="{{ url_for('trending', page=videos.prev_num) }}" class="page-btn">
+        <i class="fas fa-chevron-left"></i> Previous
+    </a>
+    {% endif %}
+    <span class="page-info">{{ videos.page }} / {{ videos.pages }}</span>
+    {% if videos.has_next %}
+    <a href="{{ url_for('trending', page=videos.next_num) }}" class="page-btn">
+        Next <i class="fas fa-chevron-right"></i>
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="empty-state">
+    <i class="fas fa-fire-alt fa-5x"></i>
+    <h2>No trending videos</h2>
+    <p>Upload videos to start trending!</p>
+</div>
+{% endif %}
+{% endblock %}

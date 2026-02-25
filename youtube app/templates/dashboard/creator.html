@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% block title %}My Dashboard – ViewTube{% endblock %}
+{% block content %}
+<div class="dashboard-container">
+    <div class="dashboard-header">
+        <div>
+            <h1><i class="fas fa-chart-bar"></i> Creator Dashboard</h1>
+            <p>Welcome back, <strong>{{ current_user.username }}</strong></p>
+        </div>
+        <a href="{{ url_for('upload') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Upload New Video
+        </a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, #667eea, #764ba2)">
+                <i class="fas fa-film"></i>
+            </div>
+            <div class="stat-info">
+                <h2>{{ videos|length }}</h2>
+                <p>Total Videos</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, #f093fb, #f5576c)">
+                <i class="fas fa-eye"></i>
+            </div>
+            <div class="stat-info">
+                <h2>{{ current_user.total_views() | int }}</h2>
+                <p>Total Views</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, #4facfe, #00f2fe)">
+                <i class="fas fa-thumbs-up"></i>
+            </div>
+            <div class="stat-info">
+                <h2>{{ current_user.total_likes() | int }}</h2>
+                <p>Total Likes</p>
+            </div>
+        </div>
+        {% set ns = namespace(total_comments=0) %}
+        {% for v in videos %}{% set ns.total_comments = ns.total_comments + (v.comments|length) %}{% endfor %}
+        <div class="stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, #43e97b, #38f9d7)">
+                <i class="fas fa-comments"></i>
+            </div>
+            <div class="stat-info">
+                <h2>{{ ns.total_comments }}</h2>
+                <p>Total Comments</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Videos Table -->
+    {% if videos %}
+    <div class="table-card">
+        <div class="table-card-header">
+            <h3><i class="fas fa-list"></i> Your Videos</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Thumbnail</th>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th><i class="fas fa-eye"></i> Views</th>
+                        <th><i class="fas fa-thumbs-up"></i> Likes</th>
+                        <th><i class="fas fa-comments"></i> Comments</th>
+                        <th>Uploaded</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for video in videos %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('watch', video_id=video.id) }}">
+                                {% if video.thumbnail != 'default_thumb.png' %}
+                                <img src="{{ url_for('static', filename='thumbnails/' + video.thumbnail) }}"
+                                    class="table-thumb" alt="{{ video.title }}" />
+                                {% else %}
+                                <div class="table-thumb-placeholder"><i class="fas fa-film"></i></div>
+                                {% endif %}
+                            </a>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('watch', video_id=video.id) }}" class="table-title-link">
+                                {{ video.title[:60] }}{% if video.title|length > 60 %}...{% endif %}
+                            </a>
+                        </td>
+                        <td><span class="tag-badge">{{ video.category }}</span></td>
+                        <td class="text-right">{{ video.format_views() }}</td>
+                        <td class="text-right">{{ video.like_count() }}</td>
+                        <td class="text-right">{{ video.comments|length }}</td>
+                        <td class="muted">{{ video.created_at.strftime('%b %d, %Y') }}</td>
+                        <td>
+                            <div class="table-actions">
+                                <a href="{{ url_for('edit_video', video_id=video.id) }}" class="btn btn-icon"
+                                    title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <form action="{{ url_for('delete_video', video_id=video.id) }}" method="POST"
+                                    onsubmit="return confirm('Delete {{ video.title }}?')">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                                    <button type="submit" class="btn btn-icon btn-danger-ghost" title="Delete">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-video-slash fa-4x"></i>
+        <h2>No videos yet</h2>
+        <p>Upload your first video to get started!</p>
+        <a href="{{ url_for('upload') }}" class="btn btn-primary btn-lg">
+            <i class="fas fa-upload"></i> Upload Now
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

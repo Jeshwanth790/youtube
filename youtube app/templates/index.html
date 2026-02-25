@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Home – ViewTube{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="category-pills">
+        <a href="{{ url_for('index') }}" class="pill {% if not selected_category %}active{% endif %}">All</a>
+        {% for cat in categories %}
+        <a href="{{ url_for('index', category=cat) }}"
+            class="pill {% if selected_category == cat %}active{% endif %}">{{ cat }}</a>
+        {% endfor %}
+    </div>
+</div>
+
+{% if videos.items %}
+<div class="video-grid">
+    {% for video in videos.items %}
+    <a href="{{ url_for('watch', video_id=video.id) }}" class="video-card">
+        <div class="thumbnail-wrap">
+            {% if video.thumbnail != 'default_thumb.png' %}
+            <img src="{{ url_for('static', filename='thumbnails/' + video.thumbnail) }}" alt="{{ video.title }}"
+                class="thumbnail" loading="lazy" />
+            {% else %}
+            <div class="thumbnail thumbnail-placeholder">
+                <i class="fas fa-play-circle fa-3x"></i>
+            </div>
+            {% endif %}
+            <span class="video-duration-badge"><i class="fas fa-film"></i> Video</span>
+        </div>
+        <div class="video-info">
+            <div class="video-uploader-avatar"><i class="fas fa-user-circle fa-2x"></i></div>
+            <div class="video-meta">
+                <h3 class="video-title">{{ video.title }}</h3>
+                <p class="video-uploader">{{ video.uploader.username }}</p>
+                <p class="video-stats">{{ video.format_views() }} views &nbsp;·&nbsp; {{ video.time_since() }}</p>
+            </div>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+
+<!-- Pagination -->
+{% if videos.pages > 1 %}
+<div class="pagination">
+    {% if videos.has_prev %}
+    <a href="{{ url_for('index', page=videos.prev_num, category=selected_category) }}" class="page-btn">
+        <i class="fas fa-chevron-left"></i> Previous
+    </a>
+    {% endif %}
+    <span class="page-info">{{ videos.page }} / {{ videos.pages }}</span>
+    {% if videos.has_next %}
+    <a href="{{ url_for('index', page=videos.next_num, category=selected_category) }}" class="page-btn">
+        Next <i class="fas fa-chevron-right"></i>
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="empty-state">
+    <i class="fas fa-video-slash fa-5x"></i>
+    <h2>No videos yet</h2>
+    <p>Be the first to upload a video!</p>
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('upload') }}" class="btn btn-primary btn-lg">
+        <i class="fas fa-upload"></i> Upload Video
+    </a>
+    {% else %}
+    <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">Get Started</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

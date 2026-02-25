@@ -1,0 +1,369 @@
+{% extends 'base.html' %}
+{% block title %}{{ video.title }} – ViewTube{% endblock %}
+{% block meta_description %}{{ video.description[:150] }}{% endblock %}
+
+{% block content %}
+<div class="watch-layout">
+    <!-- VIDEO PLAYER COLUMN -->
+    <div class="watch-main">
+        <div class="player-wrap custom-player" id="videoContainer">
+            <video id="mainPlayer" preload="metadata" class="video-player">
+                <source src="{{ url_for('static', filename='uploads/' + video.filename) }}" type="video/mp4" />
+                Your browser does not support HTML5 video.
+            </video>
+
+            <!-- Custom Controls Overlay -->
+            <div class="player-controls" id="playerControls">
+                <div class="progress-area" id="progressArea">
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-watched" id="progressBarWatched"></div>
+                        <div class="progress-bar-hover" id="progressBarHover"></div>
+                    </div>
+                </div>
+
+                <div class="controls-main">
+                    <div class="controls-left">
+                        <button class="control-btn" id="playPauseBtn" title="Play (space)"><i
+                                class="fas fa-play"></i></button>
+                        <button class="control-btn" id="nextBtn" title="Next"><i
+                                class="fas fa-step-forward"></i></button>
+                        <div class="volume-container">
+                            <button class="control-btn" id="muteBtn" title="Mute (m)"><i
+                                    class="fas fa-volume-up"></i></button>
+                            <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.1"
+                                value="1">
+                        </div>
+                        <div class="time-display">
+                            <span id="currentTime">0:00</span> / <span id="durationTime">0:00</span>
+                        </div>
+                    </div>
+
+                    <div class="controls-right">
+                        <div class="settings-wrap">
+                            <button class="control-btn" id="settingsBtn" title="Settings"><i
+                                    class="fas fa-cog"></i></button>
+                            <div class="settings-menu" id="settingsMenu">
+                                <div class="settings-option" id="qualityOption">
+                                    <span>Quality</span>
+                                    <span class="option-value">1080p</span>
+                                </div>
+                                <div class="settings-option" id="speedOption">
+                                    <span>Playback speed</span>
+                                    <span class="option-value">Normal</span>
+                                </div>
+                            </div>
+
+                            <!-- Submenus -->
+                            <div class="settings-menu submenu" id="qualityMenu">
+                                <div class="menu-header" id="backToMainFromQuality"><i class="fas fa-chevron-left"></i>
+                                    Quality</div>
+                                <div class="menu-item quality-item" data-quality="1080p">1080p (HD)</div>
+                                <div class="menu-item quality-item" data-quality="720p">720p (HD)</div>
+                                <div class="menu-item quality-item" data-quality="480p">480p</div>
+                                <div class="menu-item quality-item" data-quality="360p">360p</div>
+                                <div class="menu-item quality-item active" data-quality="Auto">Auto</div>
+                            </div>
+
+                            <div class="settings-menu submenu" id="speedMenu">
+                                <div class="menu-header" id="backToMainFromSpeed"><i class="fas fa-chevron-left"></i>
+                                    Playback speed</div>
+                                <div class="menu-item speed-item" data-speed="0.25">0.25x</div>
+                                <div class="menu-item speed-item" data-speed="0.5">0.5x</div>
+                                <div class="menu-item speed-item" data-speed="0.75">0.75x</div>
+                                <div class="menu-item speed-item active" data-speed="1">Normal</div>
+                                <div class="menu-item speed-item" data-speed="1.25">1.25x</div>
+                                <div class="menu-item speed-item" data-speed="1.5">1.5x</div>
+                                <div class="menu-item speed-item" data-speed="2">2x</div>
+                            </div>
+                        </div>
+
+                        <button class="control-btn" id="fullscreenBtn" title="Fullscreen (f)"><i
+                                class="fas fa-expand"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="watch-info">
+            <h1 class="watch-title">{{ video.title }}</h1>
+            <div class="watch-meta-row">
+                <div class="watch-stats">
+                    <span><i class="fas fa-eye"></i> {{ video.format_views() }} views</span>
+                    <span class="dot">·</span>
+                    <span>{{ video.time_since() }}</span>
+                    {% if video.category %}
+                    <span class="dot">·</span>
+                    <a href="{{ url_for('index', category=video.category) }}" class="tag-badge">{{ video.category }}</a>
+                    {% endif %}
+                </div>
+
+                <div class="watch-actions">
+                    <!-- Like Button -->
+                    <button class="action-btn like-btn {% if liked %}liked{% endif %}" id="likeBtn"
+                        data-video-id="{{ video.id }}" {% if not current_user.is_authenticated %}
+                        onclick="window.location='{{ url_for('login') }}'" {% endif %}>
+                        <i class="{% if liked %}fas{% else %}far{% endif %} fa-thumbs-up" id="likeIcon"></i>
+                        <span id="likeCount">{{ video.like_count() }}</span>
+                    </button>
+
+                    <!-- Share button -->
+                    <button class="action-btn" onclick="copyLink()">
+                        <i class="fas fa-share"></i> Share
+                    </button>
+
+                    <!-- Owner actions -->
+                    {% if current_user.is_authenticated and (current_user.id == video.user_id or current_user.is_admin)
+                    %}
+                    <div class="owner-actions">
+                        <a href="{{ url_for('edit_video', video_id=video.id) }}" class="action-btn">
+                            <i class="fas fa-edit"></i> Edit
+                        </a>
+                        <form action="{{ url_for('delete_video', video_id=video.id) }}" method="POST"
+                            onsubmit="return confirm('Delete this video?')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                            <button type="submit" class="action-btn btn-danger-ghost">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Uploader Card -->
+            <div class="uploader-card">
+                <div class="uploader-avatar"><i class="fas fa-user-circle fa-3x"></i></div>
+                <div class="uploader-info">
+                    <p class="uploader-name">{{ video.uploader.username }}</p>
+                    <p class="uploader-joined">Joined {{ video.uploader.created_at.strftime('%b %Y') }}</p>
+                </div>
+            </div>
+
+            <!-- Description -->
+            {% if video.description %}
+            <div class="description-box" id="descBox">
+                <p id="descText">{{ video.description }}</p>
+                {% if video.description|length > 200 %}
+                <button class="desc-toggle" id="descToggle" onclick="toggleDesc()">Show more</button>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ===== COMMENTS ===== -->
+        <div class="comments-section">
+            <h3 class="comments-title">
+                <i class="fas fa-comments"></i>
+                <span id="commentCount">{{ comments|length }}</span> Comment{{ 's' if comments|length != 1 }}
+            </h3>
+
+            {% if current_user.is_authenticated %}
+            <form class="comment-form" id="commentForm">
+                <div class="comment-input-row">
+                    <div class="comment-avatar"><i class="fas fa-user-circle fa-2x"></i></div>
+                    <div class="comment-input-wrap">
+                        <textarea id="commentText" name="text" class="form-control comment-textarea"
+                            placeholder="Add a public comment..." rows="2"></textarea>
+                        <div class="comment-actions" id="commentActions" style="display:none">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="cancelComment()">Cancel</button>
+                            <button type="submit" class="btn btn-primary btn-sm" id="commentSubmitBtn">
+                                <i class="fas fa-paper-plane"></i> Comment
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            {% else %}
+            <div class="login-to-comment">
+                <a href="{{ url_for('login') }}" class="btn btn-primary">Sign In to Comment</a>
+            </div>
+            {% endif %}
+
+            <!-- Comment List -->
+            <div class="comment-list" id="commentList">
+                {% for comment in comments %}
+                <div class="comment-item" id="comment-{{ comment.id }}">
+                    <div class="comment-avatar"><i class="fas fa-user-circle fa-2x"></i></div>
+                    <div class="comment-body">
+                        <div class="comment-header">
+                            <span class="comment-user">{{ comment.author.username }}</span>
+                            <span class="comment-time">{{ comment.created_at.strftime('%b %d, %Y') }}</span>
+                            {% if comment.ai_sentiment %}
+                            <span class="ai-badge sentiment-{{ comment.ai_sentiment }}" title="AI Sentiment Analysis">
+                                <i class="fas fa-robot"></i> {{ comment.ai_sentiment }}
+                            </span>
+                            {% endif %}
+                            {% if current_user.is_authenticated and (current_user.id == comment.user_id or
+                            current_user.is_admin) %}
+                            <form onsubmit="return deleteComment(event, {{ comment.id }})">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                                <button type="submit" class="btn-icon-sm" title="Delete">
+                                    <i class="fas fa-trash fa-xs"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        <p class="comment-text">{{ comment.text }}</p>
+                    </div>
+                </div>
+                {% else %}
+                <p class="no-comments" id="noCommentsMsg">No comments yet. Be the first!</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR: Recommended -->
+    <aside class="watch-sidebar">
+        <h3 class="sidebar-rec-title">Recommended</h3>
+        {% for rec in recommended %}
+        <a href="{{ url_for('watch', video_id=rec.id) }}" class="rec-card">
+            <div class="rec-thumb">
+                {% if rec.thumbnail != 'default_thumb.png' %}
+                <img src="{{ url_for('static', filename='thumbnails/' + rec.thumbnail) }}" alt="{{ rec.title }}"
+                    loading="lazy" />
+                {% else %}
+                <div class="rec-thumb-placeholder"><i class="fas fa-play-circle fa-2x"></i></div>
+                {% endif %}
+            </div>
+            <div class="rec-info">
+                <p class="rec-title">{{ rec.title }}</p>
+                <p class="rec-uploader">{{ rec.uploader.username }}</p>
+                <p class="rec-views">{{ rec.format_views() }} views</p>
+            </div>
+        </a>
+        {% endfor %}
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const VIDEO_ID = {{ video.id }};
+    const LIKE_URL = "{{ url_for('toggle_like', video_id=video.id) }}";
+    const COMMENT_URL = "{{ url_for('add_comment', video_id=video.id) }}";
+    const CSRF_TOKEN = "{{ csrf_token() }}";
+    const IS_AUTH = {{ 'true' if current_user.is_authenticated else 'false' }};
+
+    // Like toggle
+    const likeBtn = document.getElementById('likeBtn');
+    const likeIcon = document.getElementById('likeIcon');
+    const likeCount = document.getElementById('likeCount');
+
+    if (likeBtn && IS_AUTH) {
+        likeBtn.addEventListener('click', async () => {
+            likeBtn.disabled = true;
+            try {
+                const res = await fetch(LIKE_URL, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': CSRF_TOKEN }
+                });
+                const data = await res.json();
+                likeCount.textContent = data.count;
+                likeIcon.className = data.liked ? 'fas fa-thumbs-up' : 'far fa-thumbs-up';
+                likeBtn.classList.toggle('liked', data.liked);
+                likeBtn.classList.add('like-pop');
+                setTimeout(() => likeBtn.classList.remove('like-pop'), 400);
+            } finally { likeBtn.disabled = false; }
+        });
+    }
+
+    // Comment form
+    const commentText = document.getElementById('commentText');
+    const commentActions = document.getElementById('commentActions');
+    const commentForm = document.getElementById('commentForm');
+    const commentList = document.getElementById('commentList');
+    const commentCount = document.getElementById('commentCount');
+    const noCommentsMsg = document.getElementById('noCommentsMsg');
+
+    if (commentText) {
+        commentText.addEventListener('focus', () => { commentActions.style.display = 'flex'; });
+    }
+    function cancelComment() {
+        commentText.value = '';
+        commentActions.style.display = 'none';
+        commentText.blur();
+    }
+    if (commentForm) {
+        commentForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = commentText.value.trim();
+            if (!text) return;
+            const btn = document.getElementById('commentSubmitBtn');
+            btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            try {
+                const fd = new FormData();
+                fd.append('text', text);
+                fd.append('csrf_token', CSRF_TOKEN);
+                const res = await fetch(COMMENT_URL, { method: 'POST', body: fd });
+                const data = await res.json();
+                if (data.error) { alert(data.error); return; }
+                // Prepend new comment
+                if (noCommentsMsg) noCommentsMsg.remove();
+                const div = document.createElement('div');
+                div.className = 'comment-item new-comment';
+                div.id = 'comment-' + data.id;
+                div.innerHTML = `
+        <div class="comment-avatar"><i class="fas fa-user-circle fa-2x"></i></div>
+        <div class="comment-body">
+          <div class="comment-header">
+            <span class="comment-user">${data.username}</span>
+            <span class="comment-time">${data.created_at}</span>
+            <span class="ai-badge sentiment-${data.sentiment}" title="AI Sentiment Analysis">
+                <i class="fas fa-robot"></i> ${data.sentiment}
+            </span>
+          </div>
+          <p class="comment-text">${escapeHtml(data.text)}</p>
+        </div>`;
+                commentList.insertBefore(div, commentList.firstChild);
+                const current = parseInt(commentCount.textContent) || 0;
+                commentCount.textContent = current + 1;
+                cancelComment();
+            } finally {
+                btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Comment';
+            }
+        });
+    }
+
+    async function deleteComment(e, id) {
+        e.preventDefault();
+        if (!confirm('Delete this comment?')) return;
+        const form = e.target;
+        const fd = new FormData(form);
+        const res = await fetch(`/comment/delete/${id}`, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.success) {
+            document.getElementById('comment-' + id).remove();
+            const current = parseInt(commentCount.textContent) || 1;
+            commentCount.textContent = Math.max(0, current - 1);
+        }
+    }
+
+    // Description toggle
+    function toggleDesc() {
+        const box = document.getElementById('descBox');
+        const btn = document.getElementById('descToggle');
+        box.classList.toggle('expanded');
+        btn.textContent = box.classList.contains('expanded') ? 'Show less' : 'Show more';
+    }
+
+    // Copy link
+    function copyLink() {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+            showToast('Link copied to clipboard!');
+        });
+    }
+
+    function escapeHtml(t) {
+        return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+    function showToast(msg) {
+        const t = document.createElement('div');
+        t.className = 'toast'; t.textContent = msg;
+        document.body.appendChild(t);
+        setTimeout(() => t.classList.add('show'), 10);
+        setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2500);
+    }
+</script>
+{% endblock %}
